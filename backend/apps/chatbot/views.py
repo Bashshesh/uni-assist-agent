@@ -1,26 +1,26 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
+import logging
+
 from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .serializers import ChatRequestSerializer, ChatResponseSerializer
 from .services import get_chat_response
+
+logger = logging.getLogger(__name__)
 
 
 class ChatView(APIView):
     def post(self, request):
         serializer = ChatRequestSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-        user_message = serializer.validated_data["message"]
-        history = serializer.validated_data["history"]
-
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
         try:
-            reply = get_chat_response(user_message, history)
-            response_data = ChatResponseSerializer({"reply": reply})
-            return Response(response_data.data, status=status.HTTP_200_OK)
-        except Exception as e:
+            result = get_chat_response(data["message"], data["history"])
+            return Response(ChatResponseSerializer(result).data)
+        except Exception as exc:
+            logger.error("Chat unavailable: %s", type(exc).__name__)
             return Response(
-                {"error": str(e)},
+                {"error": "Поиск или генерация ответа временно недоступны."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )

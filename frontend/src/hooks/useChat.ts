@@ -15,7 +15,7 @@ export function useChat() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
-    const sendMessage = async () => {
+  const sendMessage = async () => {
     if (!input.trim() || loading) return;
 
     const userMsg: Message = {
@@ -25,7 +25,7 @@ export function useChat() {
     };
 
     const historyForApi = messages
-      .slice(1)
+      .slice(1).slice(-10)
       .map(({ role, content }) => ({ role, content }));
 
     setMessages((prev) => [...prev, userMsg]);
@@ -52,6 +52,8 @@ export function useChat() {
           id: (Date.now() + 1).toString(),
           role: "assistant",
           content: data.reply,
+          sources: data.sources,
+          mode: data.mode,
         },
       ]);
     } catch {

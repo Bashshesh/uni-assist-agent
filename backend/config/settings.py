@@ -91,3 +91,15 @@ REST_FRAMEWORK = {
 
 # Gemini
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+INSTALLED_APPS.append("apps.knowledge")
+RAG_MODE = os.getenv("RAG_MODE", "semantic")
+RAG_MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.45"))
+if os.getenv("POSTGRES_DB"):
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ["POSTGRES_DB"],
+        "USER": os.environ["POSTGRES_USER"],
+        "PASSWORD": os.environ["POSTGRES_PASSWORD"],
+        "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
+        "PORT": os.getenv("POSTGRES_PORT", "5432"),
+    }

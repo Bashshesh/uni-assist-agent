@@ -1,0 +1,9 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Только общедоступные материалы. Фрагменты доступны всем пользователям чата и отправляются в Gemini.</p>
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <input type="submit" value="Проиндексировать">
+</form>
+{% endblock %}

@@ -13,3 +13,5 @@ class ChatRequestSerializer(serializers.Serializer):
 
 class ChatResponseSerializer(serializers.Serializer):
     reply = serializers.CharField()
+    sources = serializers.ListField(child=serializers.DictField())
+    mode = serializers.ChoiceField(choices=["rag", "general", "no_match"])
