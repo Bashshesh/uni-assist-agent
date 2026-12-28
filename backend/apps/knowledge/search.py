@@ -18,14 +18,16 @@ def terms(text):
     }
 
 
-def rank(query, limit):
+def rank(query, limit, *, trace=None):
     name = encoder()
     rows = Chunk.objects.filter(source__encoder=name).select_related("source")
     if not rows.exists():
         return []
     if name == MODEL:
         vector = embed([query])[0]
-        if connection.vendor == "postgresql":
+        if trace is not None:
+            trace["vector"] = vector
+        if connection.vendor == "postgresql" and trace is None:
             # Use pgvector's cosine distance on the same JSON vectors as SQLite.
             distance = RawSQL(
                 "(knowledge_chunk.embedding::text::vector(384) <=> %s::vector(384))",
@@ -52,7 +54,10 @@ def rank(query, limit):
         threshold = 0.30
 
     pairs = ((score(row), row) for row in rows.order_by("pk").iterator())
-    return heapq.nlargest(limit, (p for p in pairs if p[0] >= threshold), key=lambda p: p[0])
+    top = heapq.nlargest(max(limit, 10) if trace is not None else limit, pairs, key=lambda p: p[0])
+    if trace is not None:
+        trace.update(threshold=threshold, candidates=top)
+    return [p for p in top[:limit] if p[0] >= threshold]
 
 
 def retrieve(query):
@@ -62,6 +67,6 @@ def retrieve(query):
         raise RuntimeError("Reindex PDFs for current RAG_MODE")
     return [
         {"id": i, "title": row.source.title, "page": row.page,
-         "url": row.source.url, "excerpt": row.text}
+         "url": row.source.url, "excerpt": re.sub(r"[\ue000-\uf8ff]", "", row.text)}
         for i, (_, row) in enumerate(rank(query, 5), 1)
     ]

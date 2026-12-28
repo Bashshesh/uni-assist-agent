@@ -93,7 +93,7 @@ REST_FRAMEWORK = {
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 INSTALLED_APPS.append("apps.knowledge")
 RAG_MODE = os.getenv("RAG_MODE", "semantic")
-RAG_MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.45"))
+RAG_MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.40"))
 if os.getenv("POSTGRES_DB"):
     DATABASES["default"] = {
         "ENGINE": "django.db.backends.postgresql",
@@ -103,3 +103,8 @@ if os.getenv("POSTGRES_DB"):
         "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
         "PORT": os.getenv("POSTGRES_PORT", "5432"),
     }
+
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_TEMPERATURE = float(os.getenv("GEMINI_TEMPERATURE", "0.2"))
+RAG_ALLOW_GENERAL = os.getenv("RAG_ALLOW_GENERAL", "true").lower() == "true"
+RAG_WEB_SEARCH = os.getenv("RAG_WEB_SEARCH", "false").lower() == "true"

@@ -54,6 +54,7 @@ export function useChat() {
           content: data.reply,
           sources: data.sources,
           mode: data.mode,
+          parts: data.parts,
         },
       ]);
     } catch {

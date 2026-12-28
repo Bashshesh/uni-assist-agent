@@ -32,7 +32,7 @@ def pdf(*pages):
     return output
 
 
-@override_settings(RAG_MODE="keyword")
+@override_settings(RAG_MODE="keyword", RAG_WEB_SEARCH=False, RAG_ALLOW_GENERAL=False)
 class KnowledgeTests(TestCase):
     def ask(self, query):
         return self.client.post("/api/chat/", {"message": query}, content_type="application/json").json()
@@ -71,9 +71,10 @@ class KnowledgeTests(TestCase):
     def test_no_match(self, llm):
         ingest(pdf("Transcript"), "Guide")
         self.assertEqual(self.ask("Parking")["mode"], "no_match")
-        llm.assert_not_called()
+        llm.return_value.invoke.assert_not_called()
 
     @patch("apps.chatbot.services.ChatGoogleGenerativeAI")
+    @override_settings(RAG_ALLOW_GENERAL=True)
     def test_empty_database(self, llm):
         llm.return_value.invoke.return_value = AIMessage(content="Hi")
         self.assertEqual(self.ask("Hello")["mode"], "general")
@@ -101,3 +102,38 @@ class KnowledgeTests(TestCase):
         response = self.client.post(url, {"pdf": file, "title": "Demo"}, follow=True)
         self.assertContains(response, "Demo")
         self.assertEqual(retrieve("Housing")[0]["title"], "Demo")
+
+    @override_settings(RAG_ALLOW_GENERAL=True)
+    @patch("apps.chatbot.services.ChatGoogleGenerativeAI")
+    def test_mixed(self, llm):
+        ingest(pdf("Transcript"), "Guide")
+        llm.return_value.invoke.side_effect = [
+            AIMessage(content="Transcript [1]"), AIMessage(content="General advice")]
+        data = self.ask("4. Transcript? 5. Housing?")
+        self.assertEqual(data["mode"], "mixed")
+        self.assertEqual([p["mode"] for p in data["parts"]], ["rag", "general"])
+        self.assertEqual(data["parts"][1]["sources"], [])
+
+    @override_settings(RAG_WEB_SEARCH=True)
+    @patch("apps.chatbot.services.ChatGoogleGenerativeAI")
+    def test_web(self, llm):
+        invoke = llm.return_value.bind_tools.return_value.invoke
+        invoke.return_value = AIMessage(content="Guide", response_metadata={
+            "grounding_metadata": {
+                "grounding_chunks": [{"web": {"uri": "https://example.org", "title": "School"}}],
+                "grounding_supports": [{"grounding_chunk_indices": [0], "segment": {"text": "Guide"}}],
+            }})
+        data = self.ask("Housing?")
+        self.assertEqual(data["mode"], "web")
+        self.assertEqual(data["sources"][0]["url"], "https://example.org")
+        invoke.return_value = AIMessage(content="Unverified")
+        self.assertEqual(self.ask("Housing?")["mode"], "no_match")
+
+    def test_debug_command(self):
+        from django.core.management import call_command
+        from io import StringIO
+        ingest(pdf("Transcript", "Housing"), "Guide")
+        buf = StringIO()
+        call_command("search_pdf", "Housing", debug=True, stdout=buf)
+        self.assertIn("LOW", buf.getvalue())
+        self.assertIn("PASS", buf.getvalue())
