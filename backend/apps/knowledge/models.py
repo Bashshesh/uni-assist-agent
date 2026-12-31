@@ -6,6 +6,8 @@ class Source(models.Model):
     url = models.URLField(max_length=1000, blank=True)
     digest = models.CharField(max_length=64)
     encoder = models.CharField(max_length=120)
+    managed = models.BooleanField(default=False)
+    checked = models.DateTimeField(null=True, blank=True)
     updated = models.DateTimeField(auto_now=True)
 
     def __str__(self):

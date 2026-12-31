@@ -32,9 +32,9 @@ class Command(BaseCommand):
             for score, row in trace.get("candidates", []):
                 tag = "PASS" if (score, row) in hits else (
                     "LOW" if score < trace["threshold"] else "LIMIT")
-                self.stdout.write(f"{tag} {score:.4f} #{row.pk} {row.source.title} p.{row.page}\n{row.text}")
+                self.stdout.write(f"{tag} {score:.4f} #{row.pk} {row.source.title} {'p.' + str(row.page) if row.page else 'HTML'}\n{row.text}")
         else:
             for score, row in hits:
-                self.stdout.write(f"{score:.3f} {row.source.title} p.{row.page}: {row.text}")
+                self.stdout.write(f"{score:.3f} {row.source.title} {'p.' + str(row.page) if row.page else 'HTML'}: {row.text}")
         if not hits:
             self.stdout.write("No matches")

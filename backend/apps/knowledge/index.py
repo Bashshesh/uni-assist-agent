@@ -1,4 +1,5 @@
 import hashlib
+import re
 from functools import lru_cache
 from math import isfinite
 
@@ -33,7 +34,14 @@ def embed(texts):
 
 
 def split_page(text, size=420, overlap=75):
+    text = re.sub(r"[\ue000-\uf8ff]", " ", text)
     text = " ".join(text.split())
+    # Split at complete sentence boundaries first, then wrap long runs by word.
+    for sentence in re.split(r"(?<=[.!?])\s+(?=[A-ZА-ЯÄÖÜ])", text):
+        yield from wrap_words(sentence, size, overlap)
+
+
+def wrap_words(text, size, overlap):
     while text:
         end = len(text)
         if end > size:
@@ -43,7 +51,8 @@ def split_page(text, size=420, overlap=75):
         yield text[:end]
         if end == len(text):
             break
-        text = text[end - overlap:].lstrip()
+        boundary = text.find(" ", end - overlap, end)
+        text = text[boundary + 1 if boundary >= 0 else end:].lstrip()
 
 
 def ingest(file, title, url=""):
@@ -66,16 +75,25 @@ def ingest(file, title, url=""):
     if not parts:
         raise ValueError("No readable text. Run OCR first.")
 
+    store_parts(title, url, digest, parts)
+    return len(parts), skipped
+
+
+def store_parts(title, url, digest, parts, *, managed=False):
     name = encoder()
     vectors = (embed([text for _, text in parts]) if name == MODEL
                else [None] * len(parts))
     with transaction.atomic():
+        old = Source.objects.select_for_update().filter(title=title).first()
+        if old and ((managed and old.url != url) or (not managed and old.managed)):
+            raise ValueError("Source name conflict")
+        if managed and old and not old.managed:
+            raise ValueError("Refusing to overwrite a manual source")
         source, _ = Source.objects.update_or_create(
-            title=title, defaults={"url": url, "digest": digest, "encoder": name}
+            title=title, defaults={"url": url, "digest": digest, "encoder": name, "managed": managed}
         )
         source.chunks.all().delete()
         Chunk.objects.bulk_create([
             Chunk(source=source, page=page, text=text, embedding=vector)
             for (page, text), vector in zip(parts, vectors, strict=True)
         ], batch_size=100)
-    return len(parts), skipped

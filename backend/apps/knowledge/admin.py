@@ -28,8 +28,8 @@ class ImportForm(forms.Form):
 
 @admin.register(Source)
 class SourceAdmin(admin.ModelAdmin):
-    list_display = ("title", "encoder", "updated")
-    readonly_fields = ("title", "url", "encoder", "digest", "updated")
+    list_display = ("title", "encoder", "managed", "checked", "updated")
+    readonly_fields = ("title", "url", "encoder", "digest", "updated", "managed", "checked")
     change_list_template = "knowledge/list.html"
 
     def has_add_permission(self, request):
